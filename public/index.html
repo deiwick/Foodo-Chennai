@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FeedChennai | Surplus Food Rescue Platform</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --fc-green: #10b981;
+      --fc-dark: #0f172a;
+      --fc-gold: #f59e0b;
+      --fc-red: #ef4444;
+    }
+    body {
+      background-color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #1e293b;
+    }
+    .navbar {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+    }
+    .badge-fssai {
+      background: #047857;
+      color: white;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 9999px;
+      font-size: 0.8rem;
+    }
+    .chat-container {
+      background: #e5ddd5;
+      height: 480px;
+      overflow-y: auto;
+      padding: 16px;
+      border-radius: 12px;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .chat-bubble {
+      max-width: 80%;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.4;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.15);
+    }
+    .bubble-bot {
+      background: #ffffff;
+      align-self: flex-start;
+      border-top-left-radius: 2px;
+    }
+    .bubble-user {
+      background: #dcf8c6;
+      align-self: flex-end;
+      border-top-right-radius: 2px;
+    }
+    .btn-action-pill {
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      margin: 2px;
+    }
+    #map {
+      height: 420px;
+      border-radius: 12px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+    }
+    .card-header-custom {
+      background: white;
+      border-bottom: 2px solid #f1f5f9;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Navbar -->
+  <nav class="navbar navbar-dark px-4 py-3">
+    <div class="container-fluid">
+      <span class="navbar-brand mb-0 h1 d-flex align-items-center gap-2">
+        <i class="fa-solid fa-bowl-rice text-warning fs-3"></i>
+        <span>FeedChennai <span class="badge badge-fssai ms-2">FSSAI 3-Hour Engine</span></span>
+      </span>
+      <div class="text-white-50 small d-none d-md-block">
+        <i class="fa-solid fa-location-dot text-danger me-1"></i> Hyper-Local Food Rescue • Chennai, Tamil Nadu
+      </div>
+    </div>
+  </nav>
+
+  <div class="container-fluid py-4 px-4">
+    <!-- Top Stats Bar -->
+    <div class="row g-3 mb-3">
+      <div class="col-md-3">
+        <div class="card p-3 shadow-sm border-0 border-start border-success border-4">
+          <div class="text-muted small fw-semibold">FSSAI SAFETY WINDOW</div>
+          <div class="fs-4 fw-bold text-success">3 Hours Max</div>
+          <div class="small text-secondary">&lt; 60m automatically compost rerouted</div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card p-3 shadow-sm border-0 border-start border-primary border-4">
+          <div class="text-muted small fw-semibold">POSTGIS SEARCH RADIUS</div>
+          <div class="fs-4 fw-bold text-primary">5.0 Kilometers</div>
+          <div class="small text-secondary">Top 5 verified NGOs broadcasted</div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card p-3 shadow-sm border-0 border-start border-warning border-4">
+          <div class="text-muted small fw-semibold">DOUBLE-BOOKING PROTECTION</div>
+          <div class="fs-4 fw-bold text-warning">Row Lock</div>
+          <div class="small text-secondary">Atomic Postgres SELECT FOR UPDATE</div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card p-3 shadow-sm border-0 border-start border-info border-4">
+          <div class="text-muted small fw-semibold">VERIFICATION MECHANISM</div>
+          <div class="fs-4 fw-bold text-info">4-Digit Secure OTP</div>
+          <div class="small text-secondary">Zero-fraud handoff to recipient</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Environmental Impact Bar -->
+    <div class="row g-3 mb-4">
+      <div class="col-12">
+        <div class="card border-0 shadow-sm bg-dark text-white p-3 rounded-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="d-flex align-items-center gap-2">
+              <i class="fa-solid fa-leaf text-success fs-3"></i>
+              <div>
+                <span class="fw-bold">Chennai Food Rescue Eco-Impact</span>
+                <div class="text-white-50 small">UN FAO & FSSAI Sustainable Resource Metrics</div>
+              </div>
+            </div>
+            <div class="d-flex flex-wrap gap-4 text-center">
+              <div>
+                <div id="metricServings" class="fs-5 fw-bold text-warning">0</div>
+                <div class="text-white-50 small">Meals Rescued</div>
+              </div>
+              <div>
+                <div id="metricKg" class="fs-5 fw-bold text-success">0 kg</div>
+                <div class="text-white-50 small">Food Diverted</div>
+              </div>
+              <div>
+                <div id="metricCo2" class="fs-5 fw-bold text-info">0 kg</div>
+                <div class="text-white-50 small">CO₂e Avoided</div>
+              </div>
+              <div>
+                <div id="metricWater" class="fs-5 fw-bold text-primary">0 L</div>
+                <div class="text-white-50 small">Water Conserved</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Grid -->
+    <div class="row g-4">
+      <!-- Left Column: WhatsApp Bot Simulator -->
+      <div class="col-lg-6">
+        <div class="card shadow-sm border-0">
+          <div class="card-header card-header-custom d-flex justify-content-between align-items-center">
+            <div>
+              <i class="fa-brands fa-whatsapp text-success fs-5 me-2"></i>
+              WhatsApp Business Bot Simulator
+            </div>
+            <div>
+              <select id="userSelector" class="form-select form-select-sm" onchange="switchSimulatorUser()">
+                <option value="+919840200011">Donor: Murugan Caterers (T. Nagar)</option>
+                <option value="+919840100001">NGO: Annam Relief (T. Nagar)</option>
+                <option value="+919840100002">NGO: Karunai Shelter (Saidapet)</option>
+                <option value="+919840100005">NGO: Akshaya Patram (Velachery)</option>
+              </select>
+            </div>
+          </div>
+          <div class="card-body">
+            <!-- Chat Log -->
+            <div id="chatLog" class="chat-container">
+              <div class="chat-bubble bubble-bot">Vanakkam! 🍛 *FeedChennai* connects surplus food from weddings, caterers & restaurants to verified NGOs within 5 km.
+
+To report surplus food, reply with *SURPLUS*.
+If you are an NGO responding to an alert, reply *ACCEPT* or send the 4-digit OTP.</div>
+            </div>
+
+            <!-- Quick Action Buttons -->
+            <div class="mt-3 d-flex flex-wrap gap-2">
+              <button class="btn btn-sm btn-outline-success btn-action-pill" onclick="sendQuickMessage('SURPLUS')">
+                <i class="fa-solid fa-plus me-1"></i> SURPLUS
+              </button>
+              <button class="btn btn-sm btn-outline-primary btn-action-pill" onclick="sendQuickMessage('50 plates Veg Biryani')">
+                50 plates Veg Biryani
+              </button>
+              <button class="btn btn-sm btn-outline-secondary btn-action-pill" onclick="sendQuickMessage('1')">
+                Just Now (1)
+              </button>
+              <button class="btn btn-sm btn-outline-warning btn-action-pill" onclick="sendQuickMessage('4')">
+                &gt;2.5h ago (Test Compost Reject)
+              </button>
+              <button class="btn btn-sm btn-outline-info btn-action-pill" onclick="sendQuickMessage('T. Nagar')">
+                Location: T. Nagar
+              </button>
+              <button class="btn btn-sm btn-outline-success btn-action-pill" onclick="sendQuickMessage('YES')">
+                Hygiene: YES
+              </button>
+              <button class="btn btn-sm btn-outline-dark btn-action-pill" onclick="sendQuickMessage('ACCEPT')">
+                NGO: ACCEPT
+              </button>
+            </div>
+
+            <!-- Message Input Form -->
+            <form id="chatForm" onsubmit="handleChatSubmit(event)" class="mt-3">
+              <div class="input-group">
+                <input type="text" id="chatInput" class="form-control" placeholder="Type a message (e.g. SURPLUS, ACCEPT, OTP 1234)..." required>
+                <button class="btn btn-success" type="submit">
+                  <i class="fa-solid fa-paper-plane"></i> Send
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Interactive Map & Live Feed -->
+      <div class="col-lg-6">
+        <div class="card shadow-sm border-0 mb-4">
+          <div class="card-header card-header-custom d-flex justify-content-between align-items-center">
+            <div>
+              <i class="fa-solid fa-map-location-dot text-primary fs-5 me-2"></i>
+              Chennai Spatial PostGIS View (5km Radius & GCC Bio Hubs)
+            </div>
+            <button class="btn btn-sm btn-outline-primary" onclick="loadMapData()">
+              <i class="fa-solid fa-rotate-right"></i> Refresh
+            </button>
+          </div>
+          <div class="card-body p-0">
+            <div id="map"></div>
+          </div>
+        </div>
+
+        <!-- Live Rescues & Active Donations -->
+        <div class="card shadow-sm border-0">
+          <div class="card-header card-header-custom d-flex justify-content-between align-items-center">
+            <div>
+              <i class="fa-solid fa-list-check text-warning fs-5 me-2"></i>
+              Active Food Donations in Database
+            </div>
+            <button class="btn btn-sm btn-outline-secondary" onclick="loadDonations()">Refresh</button>
+          </div>
+          <div class="card-body p-0">
+            <div class="table-responsive" style="max-height: 250px; overflow-y: auto;">
+              <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                  <tr>
+                    <th>ID / Type</th>
+                    <th>Servings</th>
+                    <th>Status</th>
+                    <th>Location</th>
+                    <th>OTP</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="donationsTableBody">
+                  <!-- Populated by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    let map;
+    let markersLayer = L.layerGroup();
+    let radiusLayer = L.layerGroup();
+
+    function initMap() {
+      // Chennai Center coordinates
+      map = L.map('map').setView([13.0418, 80.2341], 12);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+      }).addTo(map);
+
+      markersLayer.addTo(map);
+      radiusLayer.addTo(map);
+
+      loadMapData();
+    }
+
+    async function loadMapData() {
+      markersLayer.clearLayers();
+      radiusLayer.clearLayers();
+
+      try {
+        // Fetch users
+        const usersRes = await fetch('/api/users');
+        const usersData = await usersRes.json();
+        
+        if (usersData.success) {
+          usersData.users.forEach(u => {
+            const isNGO = u.role === 'NGO' || u.role === 'VOLUNTEER';
+            const color = isNGO ? 'green' : 'orange';
+            const marker = L.circleMarker([u.location.latitude, u.location.longitude], {
+              radius: 7,
+              color: color,
+              fillColor: color,
+              fillOpacity: 0.8
+            }).bindPopup(`<b>${u.name}</b><br>${u.role} - ${u.organization_name || ''}<br>${u.phone_number}`);
+            markersLayer.addLayer(marker);
+          });
+        }
+
+        // Fetch Compost Hubs
+        const hubsRes = await fetch('/api/compost-hubs');
+        const hubsData = await hubsRes.json();
+        if (hubsData.success) {
+          hubsData.hubs.forEach(h => {
+            const marker = L.circleMarker([h.coordinates.latitude, h.coordinates.longitude], {
+              radius: 9,
+              color: '#8b5cf6',
+              fillColor: '#8b5cf6',
+              fillOpacity: 0.9
+            }).bindPopup(`<b>♻️ ${h.name}</b><br>GCC Waste-to-Energy Resource Hub<br>${h.area}`);
+            markersLayer.addLayer(marker);
+          });
+        }
+
+        // Fetch Donations
+        const donRes = await fetch('/api/donations');
+        const donData = await donRes.json();
+        if (donData.success) {
+          donData.data.forEach(d => {
+            const donMarker = L.circleMarker([d.location.latitude, d.location.longitude], {
+              radius: 10,
+              color: '#ef4444',
+              fillColor: '#ef4444',
+              fillOpacity: 0.9
+            }).bindPopup(`<b>🍲 ${d.quantity_servings} Servings (${d.food_type})</b><br>Status: <b>${d.status}</b><br>OTP: <code>${d.verification_otp}</code>`);
+            markersLayer.addLayer(donMarker);
+
+            // Add 5km PostGIS rescue radius circle
+            if (d.status === 'PENDING') {
+              const circle = L.circle([d.location.latitude, d.location.longitude], {
+                radius: 5000,
+                color: '#3b82f6',
+                fillOpacity: 0.1,
+                weight: 1.5,
+                dashArray: '4, 4'
+              }).bindTooltip("5km PostGIS Matching Radius");
+              radiusLayer.addLayer(circle);
+            }
+          });
+        }
+      } catch (err) {
+        console.error('Error loading map data:', err);
+      }
+    }
+
+    async function loadDonations() {
+      try {
+        const res = await fetch('/api/donations');
+        const data = await res.json();
+        const tbody = document.getElementById('donationsTableBody');
+        tbody.innerHTML = '';
+
+        if (data.data.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">No active donations yet</td></tr>';
+          return;
+        }
+
+        data.data.forEach(d => {
+          let badgeClass = 'bg-warning text-dark';
+          if (d.status === 'ACCEPTED') badgeClass = 'bg-primary';
+          if (d.status === 'DELIVERED') badgeClass = 'bg-success';
+          if (d.status === 'EXPIRED') badgeClass = 'bg-danger';
+          if (d.status === 'COMPOST_REROUTED') badgeClass = 'bg-secondary';
+
+          const tr = document.createElement('tr');
+          const mapNavUrl = `https://www.google.com/maps/dir/?api=1&destination=${d.location.latitude},${d.location.longitude}`;
+
+          tr.innerHTML = `
+            <td>
+              <span class="fw-semibold">${d.id.substring(0, 12)}...</span>
+              <br><small class="text-muted">${d.food_type} / ${d.meal_category}</small>
+            </td>
+            <td><span class="badge bg-light text-dark border">${d.quantity_servings}</span></td>
+            <td><span class="badge ${badgeClass}">${d.status}</span></td>
+            <td>
+              <small>${d.pickup_address}</small>
+              <br><a href="${mapNavUrl}" target="_blank" rel="noopener noreferrer" class="text-primary text-decoration-none" style="font-size: 0.75rem;"><i class="fa-solid fa-diamond-turn-right me-1"></i>Directions</a>
+            </td>
+            <td><code class="fw-bold">${d.verification_otp}</code></td>
+            <td>
+              ${d.status === 'PENDING' ? `<button class="btn btn-xs btn-outline-success btn-sm" onclick="claimViaApi('${d.id}')">Claim</button>` : ''}
+              ${d.status === 'ACCEPTED' ? `<button class="btn btn-xs btn-outline-primary btn-sm" onclick="verifyViaApi('${d.id}', '${d.verification_otp}')">Verify OTP</button>` : ''}
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+        loadImpactMetrics();
+      } catch (err) {
+        console.error('Error fetching donations:', err);
+      }
+    }
+
+    async function loadImpactMetrics() {
+      try {
+        const res = await fetch('/api/analytics/impact');
+        const data = await res.json();
+        if (data.success && data.metrics) {
+          document.getElementById('metricServings').textContent = data.metrics.totalServings.toLocaleString();
+          document.getElementById('metricKg').textContent = `${data.metrics.foodSavedKg.toLocaleString()} kg`;
+          document.getElementById('metricCo2').textContent = `${data.metrics.co2OffsetKg.toLocaleString()} kg`;
+          document.getElementById('metricWater').textContent = `${data.metrics.waterSavedLiters.toLocaleString()} L`;
+        }
+      } catch (err) {
+        console.warn('Failed to load impact metrics:', err);
+      }
+    }
+
+    async function claimViaApi(id) {
+      const recipient = document.getElementById('userSelector').value;
+      const res = await fetch(`/api/donations/${id}/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recipient_id: recipient })
+      });
+      const data = await res.json();
+      alert(data.success ? 'Successfully claimed donation!' : `Claim failed: ${data.error}`);
+      loadDonations();
+      loadMapData();
+      loadImpactMetrics();
+    }
+
+    async function verifyViaApi(id, otp) {
+      const res = await fetch(`/api/donations/${id}/verify-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ otp: otp })
+      });
+      const data = await res.json();
+      alert(data.success ? 'Delivery verified! Status changed to DELIVERED.' : `Verification failed: ${data.error}`);
+      loadDonations();
+      loadMapData();
+      loadImpactMetrics();
+    }
+
+    function switchSimulatorUser() {
+      const user = document.getElementById('userSelector').value;
+      appendChatBubble(`[Switched active simulator phone to: ${user}]`, 'bot');
+    }
+
+    function appendChatBubble(text, sender) {
+      const chatLog = document.getElementById('chatLog');
+      const bubble = document.createElement('div');
+      bubble.className = `chat-bubble bubble-${sender}`;
+      bubble.textContent = text;
+      chatLog.appendChild(bubble);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    async function sendQuickMessage(text) {
+      document.getElementById('chatInput').value = text;
+      await handleChatSubmit(new Event('submit'));
+    }
+
+    async function handleChatSubmit(e) {
+      if (e) e.preventDefault();
+      const input = document.getElementById('chatInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const from = document.getElementById('userSelector').value;
+      appendChatBubble(text, 'user');
+      input.value = '';
+
+      try {
+        const res = await fetch('/webhooks/simulator', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ from, text })
+        });
+        const data = await res.json();
+        if (data.reply) {
+          appendChatBubble(data.reply, 'bot');
+        }
+        loadDonations();
+        loadMapData();
+        loadImpactMetrics();
+      } catch (err) {
+        appendChatBubble(`Error: ${err.message}`, 'bot');
+      }
+    }
+
+    window.onload = () => {
+      initMap();
+      loadDonations();
+      loadImpactMetrics();
+    };
+  </script>
+</body>
+</html>
